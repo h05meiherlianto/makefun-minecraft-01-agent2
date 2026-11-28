@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skyfall Isle</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5d92'/%3E%3Cpath d='M16 5l9 11-9 11-9-11z' fill='%23ffcf5c'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #101a22;
+    --paper: #fbf3e1;
+    --gold: #ffcf5c;
+    --gold-deep: #e2a53a;
+    --sky: #9fd8ef;
+    --danger: #ff7a53;
+    --glass: rgba(9, 20, 28, 0.58);
+    --line: rgba(255, 244, 220, 0.16);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #6fb4d8; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--paper);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .eyebrow {
+    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(251, 243, 225, 0.62); font-weight: 600;
+  }
+  .muted { color: rgba(251, 243, 225, 0.5); font-weight: 500; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 220ms ease; }
+  #hud.visible { opacity: 1; }
+  #hud-top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 18px; padding: 20px 22px 0;
+  }
+  .panel {
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 14px;
+    backdrop-filter: blur(7px);
+    box-shadow: 0 8px 26px rgba(6, 16, 24, 0.22);
+  }
+  #sun-panel { display: flex; align-items: center; gap: 11px; min-width: 132px; }
+  .sun-gem {
+    width: 22px; height: 22px; flex: none;
+    background: linear-gradient(145deg, #fff0b0, #ffc83d 45%, #d98c22);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    filter: drop-shadow(0 0 7px rgba(255, 203, 87, 0.8));
+  }
+  .big { font-size: 23px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  #sun-panel .big { color: var(--gold); }
+  #timer-panel { width: 288px; max-width: 34vw; transition: border-color 200ms ease, box-shadow 200ms ease; }
+  .timer-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+  #timer-value { font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .timer-track {
+    height: 7px; border-radius: 99px; background: rgba(255, 244, 220, 0.14);
+    overflow: hidden; position: relative;
+  }
+  #timer-fill {
+    height: 100%; width: 100%;
+    background: linear-gradient(90deg, #ffe6a0, var(--gold), var(--gold-deep));
+    border-radius: 99px;
+    transition: width 120ms linear;
+  }
+  #timer-panel.warn { border-color: rgba(255, 122, 83, 0.75); animation: warnPulse 1s ease-in-out infinite; }
+  #timer-panel.warn #timer-fill { background: linear-gradient(90deg, #ffb36b, var(--danger)); }
+  #timer-panel.warn #timer-value { color: #ffb092; }
+  @keyframes warnPulse {
+    0%, 100% { box-shadow: 0 0 0 rgba(255, 122, 83, 0); }
+    50% { box-shadow: 0 0 22px rgba(255, 122, 83, 0.38); }
+  }
+  #score-panel { min-width: 100px; text-align: right; }
+  #crosshair {
+    position: absolute; left: 50%; top: 50%; width: 20px; height: 20px;
+    transform: translate(-50%, -50%);
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255, 250, 238, 0.9);
+    box-shadow: 0 0 4px rgba(10, 20, 28, 0.7);
+  }
+  #crosshair::before { left: 9px; top: 2px; width: 2px; height: 16px; }
+  #crosshair::after { top: 9px; left: 2px; height: 2px; width: 16px; }
+  body.orbit #crosshair { display: none; }
+  #hint {
+    position: absolute; left: 22px; bottom: 20px;
+    display: flex; gap: 12px; flex-wrap: wrap;
+    font-size: 11.5px; color: rgba(251, 243, 225, 0.72);
+    background: var(--glass); border: 1px solid var(--line); border-radius: 9px;
+    padding: 7px 11px; backdrop-filter: blur(6px);
+  }
+  #hint b { color: var(--gold); font-weight: 700; }
+  #message {
+    position: absolute; left: 50%; bottom: 152px; transform: translate(-50%, 8px);
+    padding: 8px 18px; border-radius: 99px;
+    background: rgba(9, 20, 28, 0.72); border: 1px solid rgba(255, 207, 92, 0.45);
+    color: #ffe6a8; font-size: 14px; font-weight: 600; letter-spacing: 0.02em;
+    opacity: 0; transition: opacity 160ms ease, transform 160ms ease;
+    box-shadow: 0 0 26px rgba(255, 190, 80, 0.16);
+  }
+  #message.visible { opacity: 1; transform: translate(-50%, 0); }
+  #hotbar-wrap {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  #carried-label { text-shadow: 0 1px 3px rgba(8, 16, 22, 0.8); }
+  #hotbar { display: flex; gap: 8px; }
+  .slot {
+    position: relative; width: 68px; height: 66px; border-radius: 10px;
+    background: rgba(9, 20, 28, 0.62);
+    border: 1px solid var(--line);
+    backdrop-filter: blur(7px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  }
+  .slot.selected {
+    transform: translateY(-6px);
+    border-color: rgba(255, 207, 92, 0.9);
+    box-shadow: 0 0 0 1px rgba(255, 207, 92, 0.4), 0 8px 22px rgba(255, 180, 60, 0.18);
+  }
+  .slot.empty { opacity: 0.42; }
+  .slot-key {
+    position: absolute; top: 4px; left: 7px; font-size: 10px; font-weight: 700;
+    color: rgba(251, 243, 225, 0.55);
+  }
+  .slot-block {
+    width: 24px; height: 24px; border-radius: 3px;
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.22);
+    margin-top: 4px;
+  }
+  .slot-name { font-size: 8px; letter-spacing: 0.02em; text-transform: uppercase; color: rgba(251, 243, 225, 0.62); white-space: nowrap; }
+  .slot-count { position: absolute; right: 7px; top: 3px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none; border-radius: 0;
+    transition: box-shadow 220ms ease;
+  }
+  #vignette.flash-collapse { animation: collapseFlash 700ms ease-out; }
+  #vignette.flash-hurt { animation: hurtFlash 700ms ease-out; }
+  @keyframes collapseFlash {
+    0% { box-shadow: inset 0 0 140px rgba(255, 120, 60, 0.55); }
+    100% { box-shadow: inset 0 0 0 rgba(255, 120, 60, 0); }
+  }
+  @keyframes hurtFlash {
+    0% { box-shadow: inset 0 0 120px rgba(200, 40, 40, 0.55); }
+    100% { box-shadow: inset 0 0 0 rgba(200, 40, 40, 0); }
+  }
+
+  /* ---------- Full screens ---------- */
+  #overlay { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 260ms ease; }
+  #overlay.visible { opacity: 1; }
+  .screen { position: absolute; inset: 0; display: none; }
+  .screen.visible { display: flex; }
+  #screen-title {
+    align-items: flex-end; justify-content: flex-start;
+    padding: 0 0 54px 54px;
+    background:
+      radial-gradient(120% 90% at 18% 92%, rgba(7, 16, 23, 0.78) 0%, rgba(7, 16, 23, 0.35) 42%, rgba(7, 16, 23, 0) 68%),
+      linear-gradient(180deg, rgba(7, 16, 23, 0.28), rgba(7, 16, 23, 0) 30%);
+  }
+  #screen-pause, #screen-end {
+    align-items: center; justify-content: center;
+    background: rgba(7, 16, 23, 0.55);
+    backdrop-filter: blur(4px);
+    pointer-events: auto;
+  }
+  #screen-title .title-card { pointer-events: auto; max-width: 590px; }
+  .kicker {
+    font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase;
+    color: var(--gold); font-weight: 700; margin-bottom: 10px;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+  }
+  h1, h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 400; margin: 0; letter-spacing: -0.015em;
+    text-shadow: 0 3px 30px rgba(4, 12, 18, 0.55);
+  }
+  h1 { font-size: clamp(52px, 7.4vw, 88px); line-height: 0.94; color: #fff6e3; }
+  h1 em { font-style: italic; color: var(--gold); }
+  h2 { font-size: clamp(34px, 4.4vw, 52px); line-height: 1.02; color: #fff6e3; margin-bottom: 10px; }
+  .lede {
+    font-size: 15.5px; line-height: 1.55; color: rgba(251, 243, 225, 0.82);
+    max-width: 520px; margin: 16px 0 20px;
+    text-shadow: 0 1px 12px rgba(4, 12, 18, 0.6);
+  }
+  .howto {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px 24px;
+    border-top: 1px solid rgba(255, 244, 220, 0.22);
+    border-bottom: 1px solid rgba(255, 244, 220, 0.22);
+    padding: 14px 0; margin-bottom: 20px; max-width: 540px;
+  }
+  .howto div { display: flex; gap: 9px; font-size: 12px; line-height: 1.45; }
+  .howto b { color: var(--gold); width: 48px; flex: none; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; font-size: 10.5px; padding-top: 2px; }
+  .howto span { color: rgba(251, 243, 225, 0.8); }
+  .title-actions { display: flex; align-items: center; gap: 22px; }
+  .button {
+    pointer-events: auto;
+    font: inherit; font-size: 14px; font-weight: 700; letter-spacing: 0.04em;
+    color: #2a1c08;
+    background: linear-gradient(180deg, #ffe49a, var(--gold) 55%, #f0b64a);
+    border: 1px solid rgba(255, 240, 200, 0.7);
+    border-radius: 10px; padding: 13px 24px; cursor: pointer;
+    box-shadow: 0 8px 26px rgba(255, 180, 60, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    transition: transform 100ms ease, box-shadow 150ms ease;
+  }
+  .button:hover { transform: translateY(-1px); box-shadow: 0 12px 30px rgba(255, 180, 60, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+  .button:active { transform: translateY(1px); }
+  .button.ghost {
+    background: transparent; color: rgba(251, 243, 225, 0.82);
+    border: 1px solid rgba(255, 244, 220, 0.28); box-shadow: none;
+  }
+  .button.ghost:hover { border-color: rgba(255, 244, 220, 0.55); }
+  .best { font-size: 12px; color: rgba(251, 243, 225, 0.62); letter-spacing: 0.03em; }
+  .best span { color: var(--gold); font-weight: 700; margin-left: 4px; }
+  .footnote { margin-top: 14px; font-size: 11px; color: rgba(251, 243, 225, 0.42); letter-spacing: 0.03em; }
+  .card {
+    background: linear-gradient(180deg, rgba(14, 27, 37, 0.9), rgba(9, 19, 26, 0.94));
+    border: 1px solid rgba(255, 244, 220, 0.18);
+    border-radius: 20px;
+    padding: 34px 40px 30px;
+    width: min(560px, 90vw);
+    box-shadow: 0 30px 80px rgba(3, 10, 16, 0.5);
+    text-align: center;
+    pointer-events: auto;
+  }
+  .card .lede { margin: 0 auto 22px; }
+  .card .button { margin: 0 6px; }
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    margin: 6px 0 24px;
+    border-top: 1px solid rgba(255, 244, 220, 0.16);
+    border-bottom: 1px solid rgba(255, 244, 220, 0.16);
+    padding: 16px 0;
+  }
+  .stats div { display: flex; flex-direction: column; gap: 5px; }
+  .stats b { font-size: 22px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  #screen-end.won .kicker { color: #ffe9a8; }
+  #screen-end.won h2 { color: #fff3cf; }
+  #screen-end:not(.won) .kicker { color: #ff9f7c; }
+  #screen-end:not(.won) .stats b { color: #ffd3b8; }
+  @media (max-width: 760px) {
+    #screen-title { padding: 0 24px 28px; }
+    .howto { grid-template-columns: 1fr; }
+    #hint { display: none; }
+    #timer-panel { width: 210px; }
+  }
+</style>
+<script type="importmap">
+  { "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="game" aria-label="Skyfall Isle: a floating voxel island that crumbles at its edges"></canvas>
+
+<div id="hud">
+  <div id="hud-top">
+    <div class="panel" id="sun-panel">
+      <span class="sun-gem"></span>
+      <div>
+        <div class="eyebrow">Sunstone</div>
+        <div class="big"><span id="sun-count">0</span><span class="muted"> / 12</span></div>
+      </div>
+    </div>
+    <div class="panel" id="timer-panel">
+      <div class="timer-row"><span class="eyebrow">Edge collapse</span><span id="timer-value">30s</span></div>
+      <div class="timer-track"><div id="timer-fill"></div></div>
+    </div>
+    <div class="panel" id="score-panel">
+      <div class="eyebrow">Score</div>
+      <div class="big" id="score-value">0</div>
+    </div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="message"></div>
+  <div id="hint">
+    <span><b>LMB</b> mine</span>
+    <span><b>RMB</b> place</span>
+    <span><b>WASD</b> move</span>
+    <span><b>Space</b> jump</span>
+    <span><b>1–5</b> blocks</span>
+  </div>
+  <div id="hotbar-wrap">
+    <div class="eyebrow" id="carried-label">Carried blocks</div>
+    <div id="hotbar"></div>
+  </div>
+  <div id="vignette"></div>
+</div>
+
+<div id="overlay">
+  <div class="screen" id="screen-title">
+    <div class="title-card">
+      <div class="kicker">A voxel isle in the sky</div>
+      <h1>Skyfall <em>Isle</em></h1>
+      <p class="lede">A little island floats above a sea of cloud. Its rim crumbles every thirty seconds. Mine what you stand on, bridge to the four sky isles, and gather all twelve sunstones before the ground runs out.</p>
+      <div class="howto">
+        <div><b>Move</b><span>WASD, Space to jump, Shift to sprint</span></div>
+        <div><b>Mine</b><span>Left click a block to dig it into your pack</span></div>
+        <div><b>Build</b><span>Right click a face to place the selected block</span></div>
+        <div><b>Collapse</b><span>Every 30 seconds the outer ring falls away</span></div>
+        <div><b>Win</b><span>Gather 12 sunstones from the four sky isles</span></div>
+        <div><b>Lose</b><span>The isle runs out, or you fall off it</span></div>
+      </div>
+      <div class="title-actions">
+        <button id="play-button" class="button">Enter the isle</button>
+        <div class="best">Best score <span id="best-title">—</span></div>
+      </div>
+      <div class="footnote">Click captures the mouse · Esc pauses · R restarts</div>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-pause">
+    <div class="card">
+      <div class="kicker">Paused</div>
+      <h2>The isle waits</h2>
+      <p class="lede">The collapse clock is stopped while you are away.</p>
+      <button id="resume-button" class="button">Back to the isle</button>
+      <button id="restart-button" class="button ghost">Restart</button>
+      <div class="footnote">Press Esc to release the mouse</div>
+    </div>
+  </div>
+
+  <div class="screen" id="screen-end">
+    <div class="card">
+      <div class="kicker" id="end-kicker">The sky is yours</div>
+      <h2 id="end-title">Isle Secured</h2>
+      <p class="lede" id="end-reason"></p>
+      <div class="stats">
+        <div><span class="eyebrow">Sunstone</span><b id="end-sun">0 / 12</b></div>
+        <div><span class="eyebrow">Time</span><b id="end-time">0s</b></div>
+        <div><span class="eyebrow">Score</span><b id="end-score">0</b></div>
+        <div><span class="eyebrow">Best</span><b id="end-best">0</b></div>
+      </div>
+      <button id="retry-button" class="button">Play again</button>
+      <div class="footnote">or press R</div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
